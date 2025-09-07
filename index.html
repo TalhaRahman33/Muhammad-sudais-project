@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hostel/PG Management System (Frontend Only)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Feather Icons -->
+  <script src="https://unpkg.com/feather-icons"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    /* Print-friendly tweaks */
+    @media print {
+      .no-print { display: none !important; }
+      .print-break { page-break-before: always; }
+      table { break-inside: auto; }
+      tr { break-inside: avoid; break-after: auto; }
+    }
+
+    /* Toast animation */
+    .toast-enter { transform: translateY(-8px); opacity: 0; }
+    .toast-enter-active { transition: all .2s ease; transform: translateY(0); opacity: 1; }
+    .loading { opacity: 0.6; pointer-events: none; }
+    .error { border: 1px solid red; }
+
+    /* Responsive navigation for small screens */
+    @media (max-width: 767px) {
+      .nav-menu { display: none; }
+      .nav-menu.active { display: flex; flex-direction: column; gap: 2; position: absolute; top: 60px; left: 0; right: 0; background: white; padding: 1rem; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); }
+      .menu-icon { display: block; }
+    }
+    @media (min-width: 768px) {
+      .menu-icon { display: none; }
+      .nav-menu { display: flex !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-50 via-sky-50 to-indigo-50 text-slate-800">
+  <!-- App Shell -->
+  <div class="max-w-7xl mx-auto p-4 md:p-6">
+    <header class="no-print flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-sky-500 shadow-xl"></div>
+        <div>
+          <h1 class="text-2xl md:text-3xl font-bold">Hostel/PG Management</h1>
+          <p class="text-sm text-slate-500">SPA • LocalStorage • Tailwind</p>
+        </div>
+      </div>
+      <button class="menu-icon p-2 rounded-xl hover:bg-slate-100 md:hidden" id="menuToggle">
+        <i data-feather="menu"></i>
+      </button>
+      <nav class="no-print nav-menu flex flex-wrap gap-2 md:gap-3" id="topNav"></nav>
+      <button class="menu-icon hidden p-2 rounded-xl hover:bg-slate-100 md:hidden" id="closeMenu">
+        <i data-feather="x"></i>
+      </button>
+    </header>
+
+    <!-- Soft Toasts -->
+    <div id="toasts" class="no-print fixed top-4 right-4 z-50 space-y-2"></div>
+
+    <!-- Views -->
+    <main class="mt-6 space-y-8" id="views">
+      <!-- Dashboard -->
+      <section id="view-dashboard" class="hidden">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div class="rounded-2xl bg-white shadow-xl p-5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm text-slate-500">Occupancy</h3>
+              <i data-feather="home"></i>
+            </div>
+            <div class="mt-3 text-3xl font-semibold" id="occPercent">—%</div>
+            <div class="text-xs text-slate-500" id="occDetail">— / — beds</div>
+          </div>
+          <div class="rounded-2xl bg-white shadow-xl p-5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm text-slate-500">Active Residents</h3>
+              <i data-feather="users"></i>
+            </div>
+            <div class="mt-3 text-3xl font-semibold" id="activeResidents">—</div>
+            <div class="text-xs text-slate-500" id="totalResidents">Total —</div>
+          </div>
+          <div class="rounded-2xl bg-white shadow-xl p-5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm text-slate-500">Revenue (This Month)</h3>
+              <i data-feather="credit-card"></i>
+            </div>
+            <div class="mt-3 text-3xl font-semibold" id="monthlyRevenue">₹0</div>
+            <div class="text-xs text-slate-500" id="overduesCount">Overdues: —</div>
+          </div>
+          <div class="rounded-2xl bg-white shadow-xl p-5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm text-slate-500">Open Complaints</h3>
+              <i data-feather="alert-triangle"></i>
+            </div>
+            <div class="mt-3 text-3xl font-semibold" id="openComplaints">—</div>
+            <div class="text-xs text-slate-500" id="complaintDetail">— total</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <div class="rounded-2xl bg-white shadow-xl p-5">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-semibold">Occupancy Trend</h3>
+              <span class="text-xs text-slate-500">Last 6 Months</span>
+            </div>
+            <canvas id="chartOcc" height="140"></canvas>
+          </div>
+          <div class="rounded-2xl bg-white shadow-xl p-5">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-semibold">Monthly Revenue</h3>
+              <span class="text-xs text-slate-500">Last 6 Months</span>
+            </div>
+            <canvas id="chartRev" height="140"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Rooms -->
+      <section id="view-rooms" class="hidden">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-semibold">Rooms</h2>
+            <p class="text-sm text-slate-500">Manage room capacity, rent & notes</p>
+          </div>
+          <div class="no-print flex items-center gap-2">
+            <input id="roomsSearch" placeholder="Search rooms..." class="px-3 py-2 rounded-xl border border-slate-200"/>
+            <button class="px-3 py-2 rounded-xl bg-indigo-600 text-white shadow" onclick="openRoomModal()"><i data-feather="plus"></i></button>
+          </div>
+        </div>
+        <div id="roomsTable" class="mt-4"></div>
+      </section>
+
+      <!-- Residents -->
+      <section id="view-residents" class="hidden">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-semibold">Residents</h2>
+            <p class="text-sm text-slate-500">KYC-lite profiles</p>
+          </div>
+          <div class="no-print flex items-center gap-2">
+            <input id="residentsSearch" placeholder="Search residents..." class="px-3 py-2 rounded-xl border border-slate-200"/>
+            <button class="px-3 py-2 rounded-xl bg-indigo-600 text-white shadow" onclick="openResidentModal()"><i data-feather="plus"></i></button>
+          </div>
+        </div>
+        <div id="residentsTable" class="mt-4"></div>
+      </section>
+
+      <!-- Allocation -->
+      <section id="view-allocation" class="hidden">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-semibold">Allocation</h2>
+            <p class="text-sm text-slate-500">Assign/Vacate residents to/from beds</p>
+          </div>
+        </div>
+        <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rounded-2xl bg-white shadow-xl p-4">
+            <h3 class="font-semibold">Assign Bed</h3>
+            <div class="mt-3 grid grid-cols-1 gap-2">
+              <select id="allocResident" class="px-3 py-2 rounded-xl border border-slate-200"></select>
+              <select id="allocRoom" class="px-3 py-2 rounded-xl border border-slate-200"></select>
+              <input id="allocBed" type="number" min="1" placeholder="Bed No" class="px-3 py-2 rounded-xl border border-slate-200" />
+              <input id="allocStart" type="date" class="px-3 py-2 rounded-xl border border-slate-200" />
+              <button id="allocSaveBtn" class="px-3 py-2 rounded-xl bg-indigo-600 text-white shadow" onclick="assignBed()">Assign</button>
+            </div>
+          </div>
+          <div class="rounded-2xl bg-white shadow-xl p-4 md:col-span-2">
+            <div class="flex items-center justify-between">
+              <h3 class="font-semibold">Active Allocations</h3>
+              <input id="allocSearch" placeholder="Search..." class="px-3 py-2 rounded-xl border border-slate-200" />
+            </div>
+            <div id="allocTable" class="mt-3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Payments -->
+      <section id="view-payments" class="hidden">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-semibold">Payments</h2>
+            <p class="text-sm text-slate-500">Record rent, deposits & fines</p>
+          </div>
+        </div>
+        <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rounded-2xl bg-white shadow-xl p-4">
+            <h3 class="font-semibold">Add Payment</h3>
+            <div class="mt-3 grid grid-cols-1 gap-2">
+              <select id="payResident" class="px-3 py-2 rounded-xl border border-slate-200"></select>
+              <input id="payDate" type="date" class="px-3 py-2 rounded-xl border border-slate-200" />
+              <input id="payMonth" type="month" class="px-3 py-2 rounded-xl border border-slate-200" />
+              <input id="payAmount" type="number" min="0" placeholder="Amount" class="px-3 py-2 rounded-xl border border-slate-200" />
+              <select id="payMethod" class="px-3 py-2 rounded-xl border border-slate-200">
+                <option>Cash</option>
+                <option>UPI</option>
+                <option>Bank Transfer</option>
+                <option>Card</option>
+              </select>
+              <input id="payNotes" placeholder="Notes" class="px-3 py-2 rounded-xl border border-slate-200" />
+              <button id="paySaveBtn" class="px-3 py-2 rounded-xl bg-indigo-600 text-white shadow" onclick="addPayment()">Save</button>
+            </div>
+          </div>
+          <div class="rounded-2xl bg-white shadow-xl p-4 md:col-span-2">
+            <div class="flex items-center justify-between">
+              <h3 class="font-semibold">Payments Ledger</h3>
+              <input id="paySearch" placeholder="Search..." class="px-3 py-2 rounded-xl border border-slate-200" />
+            </div>
+            <div id="paymentsTable" class="mt-3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Complaints -->
+      <section id="view-complaints" class="hidden">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-semibold">Complaints</h2>
+            <p class="text-sm text-slate-500">Log issues & track status</p>
+          </div>
+          <button class="no-print px-3 py-2 rounded-xl bg-indigo-600 text-white shadow" onclick="openComplaintModal()">New</button>
+        </div>
+        <div class="mt-4">
+          <div class="flex items-center gap-2 no-print">
+            <input id="complaintSearch" placeholder="Search..." class="px-3 py-2 rounded-xl border border-slate-200" />
+            <select id="complaintFilter" class="px-3 py-2 rounded-xl border border-slate-200">
+              <option value="">All</option>
+              <option>Open</option>
+              <option>In-Progress</option>
+              <option>Resolved</option>
+            </select>
+          </div>
+          <div id="complaintsTable" class="mt-3"></div>
+        </div>
+      </section>
+
+      <!-- Visitors -->
+      <section id="view-visitors" class="hidden">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-semibold">Visitors</h2>
+            <p class="text-sm text-slate-500">Track in/out with resident mapping</p>
+          </div>
+        </div>
+        <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rounded-2xl bg-white shadow-xl p-4">
+            <h3 class="font-semibold">Log Visitor</h3>
+            <div class="mt-3 grid grid-cols-1 gap-2">
+              <input id="visName" placeholder="Name" class="px-3 py-2 rounded-xl border border-slate-200" />
+              <input id="visPhone" placeholder="Phone" type="tel" pattern="[0-9]{10}" class="px-3 py-2 rounded-xl border border-slate-200" />
+              <select id="visResident" class="px-3 py-2 rounded-xl border border-slate-200"></select>
+              <input id="visPurpose" placeholder="Purpose" class="px-3 py-2 rounded-xl border border-slate-200" />
+              <button id="visSaveBtn" class="px-3 py-2 rounded-xl bg-indigo-600 text-white shadow" onclick="addVisitor()">Check-In</button>
+            </div>
+          </div>
+          <div class="rounded-2xl bg-white shadow-xl p-4 md:col-span-2">
+            <div class="flex items-center justify-between">
+              <h3 class="font-semibold">Visitor Log</h3>
+              <input id="visSearch" placeholder="Search..." class="px-3 py-2 rounded-xl border border-slate-200" />
+            </div>
+            <div id="visitorsTable" class="mt-3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Reports -->
+      <section id="view-reports" class="hidden">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-semibold">Reports</h2>
+            <p class="text-sm text-slate-500">Occupancy, Revenue, Overdues & KPIs</p>
+          </div>
+          <button class="no-print px-3 py-2 rounded-xl bg-emerald-600 text-white shadow" onclick="window.print()">Print</button>
+        </div>
+        <div class="mt-4 space-y-6">
+          <div class="rounded-2xl bg-white shadow-xl p-4 print-break">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-semibold">Room Occupancy</h3>
+              <span class="text-xs text-slate-500 no-print">Current</span>
+            </div>
+            <div id="reportOccupancy"></div>
+          </div>
+          <div class="rounded-2xl bg-white shadow-xl p-4 print-break">
+            <h3 class="font-semibold mb-2">Overdue Rent (Current Month)</h3>
+            <div id="reportOverdues"></div>
+          </div>
+          <div class="rounded-2xl bg-white shadow-xl p-4 print-break">
+            <h3 class="font-semibold mb-2">Payment Summary (Last 6 Months)</h3>
+            <div id="reportPayments"></div>
+          </div>
+          <div class="rounded-2xl bg-white shadow-xl p-4 print-break">
+            <h3 class="font-semibold mb-2">Complaint KPIs</h3>
+            <div id="reportComplaints"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Settings -->
+      <section id="view-settings" class="hidden">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-semibold">Settings</h2>
+            <p class="text-sm text-slate-500">Export/Import/Reset</p>
+          </div>
+        </div>
+        <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="rounded-2xl bg-white shadow-xl p-4">
+            <h3 class="font-semibold mb-2">Export Data</h3>
+            <p class="text-sm text-slate-600">Download a JSON backup of all data.</p>
+            <button id="exportBtn" class="mt-3 px-3 py-2 rounded-xl bg-emerald-600 text-white shadow" onclick="exportJSON()">Export JSON</button>
+          </div>
+          <div class="rounded-2xl bg-white shadow-xl p-4">
+            <h3 class="font-semibold mb-2">Import Data</h3>
+            <input id="importFile" type="file" accept="application/json" class="block" />
+            <button id="importBtn" class="mt-3 px-3 py-2 rounded-xl bg-indigo-600 text-white shadow" onclick="importJSON()">Import</button>
+          </div>
+          <div class="rounded-2xl bg-white shadow-xl p-4">
+            <h3 class="font-semibold mb-2">Reset</h3>
+            <p class="text-sm text-slate-600">Clear all data and start fresh.</p>
+            <button id="resetBtn" class="mt-3 px-3 py-2 rounded-xl bg-rose-600 text-white shadow" onclick="resetAll()">Reset All</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal -->
+  <div id="modal" class="no-print hidden fixed inset-0 bg-black/40 backdrop-blur-sm z-40 items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-white shadow-2xl p-5">
+      <div class="flex items-center justify-between">
+        <h3 id="modalTitle" class="text-lg font-semibold"></h3>
+        <button onclick="closeModal()" class="p-2 rounded-xl hover:bg-slate-100"><i data-feather="x"></i></button>
+      </div>
+      <div id="modalBody" class="mt-3"></div>
+    </div>
+  </div>
+
+  <script>
+    /********************
+     * Utilities & Store *
+     ********************/
+    const LS_KEY = 'hmsData.v1';
+    const $$ = (sel, root = document) => {
+      const el = root.querySelector(sel);
+      if (!el) console.warn(`Element not found: ${sel}`);
+      return el;
+    };
+    const $$$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+    const fmtINR = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(n || 0));
+    const todayISO = () => new Date().toISOString().slice(0, 10);
+    const monthKey = (d = new Date()) => d.toISOString().slice(0, 7);
+    const uid = () => Math.random().toString(36).slice(2, 10);
+
+    const Store = {
+      init() {
+        const raw = localStorage.getItem(LS_KEY);
+        if (!raw) {
+          console.log('Initializing empty data');
+          const empty = this.sampleData();
+          localStorage.setItem(LS_KEY, JSON.stringify(empty));
+          return empty;
+        }
+        try {
+          const data = JSON.parse(raw);
+          if (!data.rooms || !data.residents || !data.allocations || !data.payments || !data.complaints || !data.visitors) {
+            throw new Error('Invalid data structure');
+          }
+          return data;
+        } catch (e) {
+          console.error('Error parsing LocalStorage data:', e);
+          toast('Invalid data detected, resetting to empty', 'error');
+          const empty = this.sampleData();
+          localStorage.setItem(LS_KEY, JSON.stringify(empty));
+          return empty;
+        }
+      },
+      get() {
+        if (!this._data) this._data = this.init();
+        return this._data;
+      },
+      set(data) {
+        this._data = data;
+        try {
+          localStorage.setItem(LS_KEY, JSON.stringify(data));
+        } catch (e) {
+          console.error('Error saving to LocalStorage:', e);
+          toast('Failed to save data', 'error');
+        }
+      },
+      update(mutator) {
+        const d = this.get();
+        mutator(d);
+        this.set(d);
+      },
+      sampleData() {
+        return {
+          rooms: [],
+          residents: [],
+          allocations: [],
+          payments: [],
+          complaints: [],
+          visitors: []
+        };
+      }
+    };
+
+    /***********
+     * Router *
+     ***********/
+    const VIEWS = ['dashboard', 'rooms', 'residents', 'allocation', 'payments', 'complaints', 'visitors', 'reports', 'settings'];
+    function buildTopNav() {
+      const nav = $$('#topNav');
+      if (!nav) {
+        console.error('Navigation container not found');
+        toast('Navigation setup failed', 'error');
+        return;
+      }
+      nav.innerHTML = VIEWS.map(v => `
+        <button data-view="${v}" class="px-3 py-2 rounded-xl bg-white shadow hover:shadow-md transition" onclick="go('${v}')">
+          ${v[0].toUpperCase() + v.slice(1)}
+        </button>
+      `).join('');
+      console.log('Navigation buttons created:', VIEWS);
+    }
+
+    function go(view) {
+      if (!VIEWS.includes(view)) {
+        console.warn(`Invalid view: ${view}`);
+        view = 'dashboard';
+      }
+      console.log(`Navigating to view: ${view}`);
+      VIEWS.forEach(v => {
+        const el = $$(`#view-${v}`);
+        if (el) el.classList.add('hidden');
+      });
+      const targetView = $$(`#view-${view}`);
+      if (targetView) {
+        targetView.classList.remove('hidden');
+      } else {
+        console.error(`View not found: #view-${view}`);
+        toast(`View ${view} not found`, 'error');
+      }
+      window.location.hash = view;
+      try {
+        render(view);
+      } catch (e) {
+        console.error(`Error rendering view ${view}:`, e);
+        toast(`Failed to load ${view}`, 'error');
+      }
+      if (window.innerWidth < 768) {
+        toggleMenu(false);
+      }
+    }
+
+    window.addEventListener('hashchange', () => {
+      const v = location.hash.replace('#', '') || 'dashboard';
+      console.log('Hash changed to:', v);
+      if (VIEWS.includes(v)) go(v);
+      else go('dashboard');
+    });
+
+    /****************
+     * Toast Helper *
+     ****************/
+    function toast(msg, type = 'info') {
+      const id = uid();
+      const node = document.createElement('div');
+      node.id = id;
+      node.className = `toast-enter toast-enter-active rounded-xl px-4 py-3 shadow-xl text-sm bg-white border ${type === 'error' ? 'border-rose-300 text-rose-700' : 'border-emerald-300 text-emerald-700'}`;
+      node.textContent = msg;
+      const toasts = $$('#toasts');
+      if (toasts) {
+        toasts.appendChild(node);
+        setTimeout(() => node.remove(), 3000);
+      } else {
+        console.warn('Toasts container not found');
+      }
+    }
+
+    /********************
+     * Derived Helpers *
+     ********************/
+    function roomActiveAllocations(roomId) {
+      const { allocations } = Store.get();
+      return allocations.filter(a => a.roomId === roomId && !a.endDate) || [];
+    }
+    function residentActiveAllocation(residentId) {
+      const { allocations } = Store.get();
+      return allocations.find(a => a.residentId === residentId && !a.endDate) || null;
+    }
+    function bedsUsed(roomId) { return roomActiveAllocations(roomId).length; }
+    function bedsAvailable(room) { return room ? (room.capacity - bedsUsed(room.id)) : 0; }
+    function activeResidents() {
+      const { residents } = Store.get();
+      return residents.filter(r => r.status !== 'Inactive') || [];
+    }
+    function overdueResidents(currentMonth = monthKey()) {
+      const d = Store.get();
+      const active = activeResidents().filter(r => residentActiveAllocation(r.id));
+      const hasPaid = new Set(d.payments.filter(p => p.month === currentMonth).map(p => p.residentId));
+      return active.filter(r => !hasPaid.has(r.id));
+    }
+    function monthlyRevenue(m = monthKey()) {
+      return Store.get().payments.filter(p => p.month === m).reduce((s, p) => s + Number(p.amount || 0), 0);
+    }
+    function isValidPhone(phone) {
+      return /^[0-9]{10}$/.test(phone);
+    }
+    function isValidDate(dateStr) {
+      return !isNaN(new Date(dateStr).getTime());
+    }
+
+    /****************
+     * Renderers *
+     ****************/
+    function render(view) {
+      console.log(`Rendering view: ${view}`);
+      const data = Store.get();
+      try {
+        switch (view) {
+          case 'dashboard': renderDashboard(); break;
+          case 'rooms': renderRooms(); break;
+          case 'residents': renderResidents(); break;
+          case 'allocation': renderAllocations(); break;
+          case 'payments': renderPayments(); break;
+          case 'complaints': renderComplaints(); break;
+          case 'visitors': renderVisitors(); break;
+          case 'reports': renderReports(); break;
+          case 'settings': break;
+          default: console.warn(`Unknown view: ${view}`); break;
+        }
+        if (typeof feather !== 'undefined') {
+          feather.replace();
+        } else {
+          console.warn('Feather Icons not loaded');
+          toast('Icons failed to load', 'error');
+        }
+      } catch (e) {
+        console.error(`Render error for ${view}:`, e);
+        toast(`Failed to render ${view}`, 'error');
+      }
+    }
+
+    function renderDashboard() {
+      console.log('Rendering dashboard');
+      const d = Store.get();
+      const totalBeds = d.rooms.reduce((s, r) => s + Number(r.capacity || 0), 0);
+      const usedBeds = d.allocations.filter(a => !a.endDate).length;
+      const occ = totalBeds ? Math.round(usedBeds * 100 / totalBeds) : 0;
+      const occPercent = $$('#occPercent');
+      const occDetail = $$('#occDetail');
+      const activeResidentsEl = $$('#activeResidents');
+      const totalResidentsEl = $$('#totalResidents');
+      const monthlyRevenueEl = $$('#monthlyRevenue');
+      const overduesCount = $$('#overduesCount');
+      const openComplaints = $$('#openComplaints');
+      const complaintDetail = $$('#complaintDetail');
+
+      if (occPercent) occPercent.textContent = totalBeds ? `${occ}%` : '—%';
+      if (occDetail) occDetail.textContent = totalBeds ? `${usedBeds} / ${totalBeds} beds` : '— / — beds';
+      if (activeResidentsEl) activeResidentsEl.textContent = activeResidents().length || '—';
+      if (totalResidentsEl) totalResidentsEl.textContent = d.residents.length ? `Total ${d.residents.length}` : 'Total —';
+      if (monthlyRevenueEl) monthlyRevenueEl.textContent = monthlyRevenue() ? fmtINR(monthlyRevenue()) : '₹0';
+      const od = overdueResidents();
+      if (overduesCount) overduesCount.textContent = od.length ? `Overdues: ${od.length}` : 'Overdues: —';
+      const open = d.complaints.filter(c => c.status !== 'Resolved').length;
+      if (openComplaints) openComplaints.textContent = open || '—';
+      if (complaintDetail) complaintDetail.textContent = d.complaints.length ? `${d.complaints.length} total` : '— total';
+
+      // Charts
+      const months = [...Array(6)].map((_, i) => {
+        const dt = new Date();
+        dt.setMonth(dt.getMonth() - (5 - i));
+        return dt;
+      });
+      const occData = months.map(dt => {
+        const key = monthKey(dt);
+        const used = d.allocations.filter(a => (a.startDate.slice(0, 7) <= key) && (!a.endDate || a.endDate.slice(0, 7) >= key)).length;
+        const total = d.rooms.reduce((s, r) => s + Number(r.capacity || 0), 0);
+        return total ? Math.round(used * 100 / total) : 0;
+      });
+      const revData = months.map(dt => monthlyRevenue(monthKey(dt)));
+
+      if (typeof Chart !== 'undefined') {
+        drawMiniChart('chartOcc', months.map(m => m.toLocaleString('en-US', { month: 'short' })), occData, '%', '#3b82f6');
+        drawMiniChart('chartRev', months.map(m => m.toLocaleString('en-US', { month: 'short' })), revData, '₹', '#10b981');
+      } else {
+        console.warn('Chart.js not loaded');
+        toast('Charts failed to load', 'error');
+      }
+    }
+
+    let charts = {};
+    function drawMiniChart(id, labels, data, suffix = '', color = '#3b82f6') {
+      const ctx = document.getElementById(id);
+      if (!ctx) {
+        console.warn(`Canvas not found: ${id}`);
+        return;
+      }
+      if (charts[id]) {
+        charts[id].destroy();
+      }
+      try {
+        charts[id] = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [{
+              data,
+              tension: 0.35,
+              fill: true,
+              backgroundColor: color + '33',
+              borderColor: color,
+              pointRadius: 3
+            }]
+          },
+          options: {
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: (c) => c.parsed.y + suffix } }
+            },
+            scales: {
+              y: { ticks: { callback: (v) => suffix === '%' ? v + '%' : v } },
+              x: { grid: { display: false } }
+            }
+          }
+        });
+      } catch (e) {
+        console.error(`Error drawing chart ${id}:`, e);
+        toast('Failed to render chart', 'error');
+      }
+    }
+
+    function table(headers, rowsHtml) {
+      return `
+        <div class="overflow-x-auto rounded-2xl border border-slate-200">
+          <table class="min-w-full text-sm">
+            <thead class="bg-slate-50 sticky top-0">
+              <tr>${headers.map(h => `<th class="text-left font-semibold px-3 py-2">${h}</th>`).join('')}</tr>
+            </thead>
+            <tbody class="divide-y">${rowsHtml || `<tr><td class='px-3 py-3 text-slate-500' colspan='${headers.length}'>No data</td></tr>`}</tbody>
+          </table>
+        </div>`;
+    }
+
+    /******** Rooms ********/
+    function renderRooms() {
+      const { rooms } = Store.get();
+      const q = ($$('#roomsSearch')?.value || '').toLowerCase();
+      const rows = rooms
+        .filter(r => [r.number, r.type, r.notes].join(' ').toLowerCase().includes(q))
+        .sort((a, b) => a.number.localeCompare(b.number))
+        .map(r => {
+          return `<tr>
+            <td class="px-3 py-2 font-medium">${r.number}</td>
+            <td class="px-3 py-2">${r.type || '-'}</td>
+            <td class="px-3 py-2">${r.capacity}</td>
+            <td class="px-3 py-2">${bedsUsed(r.id)} used / ${r.capacity}</td>
+            <td class="px-3 py-2">${fmtINR(r.rent)}</td>
+            <td class="px-3 py-2 text-slate-500">${r.notes || ''}</td>
+            <td class="px-3 py-2">
+              <div class="flex gap-2">
+                <button class="px-2 py-1 rounded-lg bg-amber-100" onclick='openRoomModal("${r.id}")'>Edit</button>
+                <button class="px-2 py-1 rounded-lg bg-rose-100" onclick='deleteRoom("${r.id}")'>Delete</button>
+              </div>
+            </td>
+          </tr>`;
+        }).join('');
+      const roomsTable = $$('#roomsTable');
+      if (roomsTable) roomsTable.innerHTML = table(['Number', 'Type', 'Capacity', 'Beds', 'Rent', 'Notes', ''], rows);
+    }
+
+    function openRoomModal(id = null) {
+      const data = Store.get();
+      const r = id ? data.rooms.find(x => x.id === id) : { number: '', type: '', capacity: 1, rent: 0, notes: '' };
+      $$('#modalTitle').textContent = id ? 'Edit Room' : 'Add Room';
+      $$('#modalBody').innerHTML = `
+        <div class='grid gap-2'>
+          <input id='mRoomNumber' placeholder='Room Number' class='px-3 py-2 rounded-xl border border-slate-200' value='${r.number || ''}' required/>
+          <input id='mRoomType' placeholder='Type (Single/Twin/Triple...)' class='px-3 py-2 rounded-xl border border-slate-200' value='${r.type || ''}'/>
+          <input id='mRoomCap' type='number' min='1' placeholder='Capacity' class='px-3 py-2 rounded-xl border border-slate-200' value='${r.capacity || 1}' required/>
+          <input id='mRoomRent' type='number' min='0' placeholder='Monthly Rent' class='px-3 py-2 rounded-xl border border-slate-200' value='${r.rent || 0}' required/>
+          <input id='mRoomNotes' placeholder='Notes' class='px-3 py-2 rounded-xl border border-slate-200' value='${r.notes || ''}'/>
+          <div class='mt-2 flex justify-end gap-2'>
+            <button class='px-3 py-2 rounded-xl bg-slate-100' onclick='closeModal()'>Cancel</button>
+            <button id='mRoomSave' class='px-3 py-2 rounded-xl bg-indigo-600 text-white' onclick='saveRoom("${id || ''}")'>Save</button>
+          </div>
+        </div>`;
+      openModal();
+      const mRoomNumber = $$('#mRoomNumber');
+      if (mRoomNumber) mRoomNumber.focus();
+    }
+
+    function saveRoom(id) {
+      const number = $$('#mRoomNumber')?.value.trim();
+      const type = $$('#mRoomType')?.value.trim();
+      const capacity = Math.max(1, Number($$('#mRoomCap')?.value || 1));
+      const rent = Math.max(0, Number($$('#mRoomRent')?.value || 0));
+      const notes = $$('#mRoomNotes')?.value.trim();
+      if (!number) { toast('Room number required', 'error'); return; }
+      const data = Store.get();
+      if (!id && data.rooms.some(r => r.number === number)) { toast('Room number already exists', 'error'); return; }
+      const saveBtn = $$('#mRoomSave');
+      if (saveBtn) saveBtn.classList.add('loading');
+      Store.update(d => {
+        if (id) {
+          const r = d.rooms.find(x => x.id === id);
+          if (r) Object.assign(r, { number, type, capacity, rent, notes });
+        } else {
+          d.rooms.push({ id: uid(), number, type, capacity, rent, notes, createdAt: new Date().toISOString() });
+        }
+      });
+      if (saveBtn) saveBtn.classList.remove('loading');
+      closeModal();
+      toast('Room saved');
+      render('rooms');
+      render('dashboard');
+    }
+
+    function deleteRoom(id) {
+      if (roomActiveAllocations(id).length) { toast('Cannot delete: active allocations exist', 'error'); return; }
+      Store.update(x => { x.rooms = x.rooms.filter(r => r.id !== id); });
+      toast('Room deleted');
+      render('rooms');
+      render('dashboard');
+    }
+
+    /****** Residents ******/
+    function renderResidents() {
+      const { residents } = Store.get();
+      const q = ($$('#residentsSearch')?.value || '').toLowerCase();
+      const rows = residents
+        .filter(r => [r.name, r.phone, r.guardian].join(' ').toLowerCase().includes(q))
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map(r => {
+          const alloc = residentActiveAllocation(r.id);
+          return `<tr>
+            <td class='px-3 py-2 font-medium'>${r.name}</td>
+            <td class='px-3 py-2'>${r.phone}</td>
+            <td class='px-3 py-2 text-slate-500'>${r.guardian || ''}</td>
+            <td class='px-3 py-2'>${r.joinDate}</td>
+            <td class='px-3 py-2'>${alloc ? 'Room ' + roomNumber(alloc.roomId) + ' / Bed ' + alloc.bedNo : '<span class="text-slate-400">—</span>'}</td>
+            <td class='px-3 py-2'>${r.status || 'Active'}</td>
+            <td class='px-3 py-2'>
+              <div class='flex gap-2'>
+                <button class='px-2 py-1 rounded-lg bg-amber-100' onclick='openResidentModal("${r.id}")'>Edit</button>
+                <button class='px-2 py-1 rounded-lg bg-rose-100' onclick='deleteResident("${r.id}")'>Delete</button>
+              </div>
+            </td>
+          </tr>`;
+        }).join('');
+      const residentsTable = $$('#residentsTable');
+      if (residentsTable) residentsTable.innerHTML = table(['Name', 'Phone', 'Guardian', 'Join Date', 'Allocation', 'Status', ''], rows);
+    }
+
+    function openResidentModal(id = null) {
+      const d = Store.get();
+      const r = id ? d.residents.find(x => x.id === id) : { name: '', phone: '', guardian: '', joinDate: todayISO(), status: 'Active' };
+      $$('#modalTitle').textContent = id ? 'Edit Resident' : 'Add Resident';
+      $$('#modalBody').innerHTML = `
+        <div class='grid gap-2'>
+          <input id='mResName' placeholder='Full Name' class='px-3 py-2 rounded-xl border border-slate-200' value='${r.name || ''}' required/>
+          <input id='mResPhone' placeholder='Phone (10 digits)' type='tel' pattern='[0-9]{10}' class='px-3 py-2 rounded-xl border border-slate-200' value='${r.phone || ''}' required/>
+          <input id='mResGuardian' placeholder='Guardian' class='px-3 py-2 rounded-xl border border-slate-200' value='${r.guardian || ''}'/>
+          <input id='mResJoin' type='date' class='px-3 py-2 rounded-xl border border-slate-200' value='${r.joinDate || todayISO()}' required/>
+          <select id='mResStatus' class='px-3 py-2 rounded-xl border border-slate-200'>
+            <option ${r.status === 'Active' ? 'selected' : ''}>Active</option>
+            <option ${r.status === 'Inactive' ? 'selected' : ''}>Inactive</option>
+          </select>
+          <div class='mt-2 flex justify-end gap-2'>
+            <button class='px-3 py-2 rounded-xl bg-slate-100' onclick='closeModal()'>Cancel</button>
+            <button id='mResSave' class='px-3 py-2 rounded-xl bg-indigo-600 text-white' onclick='saveResident("${id || ''}")'>Save</button>
+          </div>
+        </div>`;
+      openModal();
+      const mResName = $$('#mResName');
+      if (mResName) mResName.focus();
+    }
+
+    function saveResident(id) {
+      const name = $$('#mResName')?.value.trim();
+      const phone = $$('#mResPhone')?.value.trim();
+      const guardian = $$('#mResGuardian')?.value.trim();
+      const joinDate = $$('#mResJoin')?.value;
+      const status = $$('#mResStatus')?.value;
+      if (!name) { toast('Name required', 'error'); return; }
+      if (!isValidPhone(phone)) { toast('Valid 10-digit phone required', 'error'); return; }
+      if (!isValidDate(joinDate)) { toast('Valid join date required', 'error'); return; }
+      const data = Store.get();
+      if (!id && data.residents.some(r => r.phone === phone)) { toast('Phone number already exists', 'error'); return; }
+      const saveBtn = $$('#mResSave');
+      if (saveBtn) saveBtn.classList.add('loading');
+      Store.update(d => {
+        if (id) {
+          Object.assign(d.residents.find(x => x.id === id), { name, phone, guardian, joinDate, status });
+        } else {
+          d.residents.push({ id: uid(), name, phone, guardian, joinDate, status });
+        }
+      });
+      if (saveBtn) saveBtn.classList.remove('loading');
+      closeModal();
+      toast('Resident saved');
+      render('residents');
+      render('dashboard');
+    }
+
+    function deleteResident(id) {
+      if (residentActiveAllocation(id)) { toast('Cannot delete: resident allocated', 'error'); return; }
+      Store.update(d => {
+        d.residents = d.residents.filter(r => r.id !== id);
+        d.payments = d.payments.filter(p => p.residentId !== id);
+        d.complaints = d.complaints.filter(c => c.residentId !== id);
+        d.visitors = d.visitors.filter(v => v.residentId !== id);
+      });
+      toast('Resident deleted');
+      render('residents');
+      render('dashboard');
+    }
+
+    function roomNumber(roomId) {
+      const r = Store.get().rooms.find(x => x.id === roomId);
+      return r ? r.number : '?';
+    }
+
+    /****** Allocation ******/
+    function renderAllocations() {
+      const d = Store.get();
+      const freeResidents = d.residents.filter(r => !residentActiveAllocation(r.id) && r.status !== 'Inactive');
+      const allocResident = $$('#allocResident');
+      if (allocResident) {
+        allocResident.innerHTML = `<option value="">Select Resident</option>` + freeResidents.map(r => `<option value='${r.id}'>${r.name}</option>`).join('');
+      }
+      const roomsAvail = d.rooms.filter(r => bedsAvailable(r) > 0);
+      const allocRoom = $$('#allocRoom');
+      if (allocRoom) {
+        allocRoom.innerHTML = `<option value="">Select Room</option>` + roomsAvail.map(r => `<option value='${r.id}'>${r.number} (${bedsAvailable(r)} free)</option>`).join('');
+      }
+      const allocStart = $$('#allocStart');
+      if (allocStart) allocStart.value = todayISO();
+
+      const q = ($$('#allocSearch')?.value || '').toLowerCase();
+      const rows = d.allocations.filter(a => !a.endDate)
+        .filter(a => {
+          const res = d.residents.find(r => r.id === a.residentId);
+          const rm = d.rooms.find(r => r.id === a.roomId);
+          return [res?.name, rm?.number, a.bedNo].join(' ').toLowerCase().includes(q);
+        })
+        .sort((a, b) => roomNumber(a.roomId).localeCompare(roomNumber(b.roomId)))
+        .map(a => {
+          const res = d.residents.find(r => r.id === a.residentId);
+          const rm = d.rooms.find(r => r.id === a.roomId);
+          return `<tr>
+            <td class='px-3 py-2'>${rm?.number || '?'} (${rm?.type || ''})</td>
+            <td class='px-3 py-2'>Bed ${a.bedNo}</td>
+            <td class='px-3 py-2 font-medium'>${res?.name || '—'}</td>
+            <td class='px-3 py-2'>${a.startDate}</td>
+            <td class='px-3 py-2'>
+              <button class='px-2 py-1 rounded-lg bg-rose-100' onclick='vacate("${a.id}")'>Vacate</button>
+            </td>
+          </tr>`;
+        }).join('');
+      const allocTable = $$('#allocTable');
+      if (allocTable) allocTable.innerHTML = table(['Room', 'Bed', 'Resident', 'Start', ''], rows);
+    }
+
+    function assignBed() {
+      const rid = $$('#allocResident')?.value;
+      const roomId = $$('#allocRoom')?.value;
+      const bedNo = Number($$('#allocBed')?.value || 0);
+      const startDate = $$('#allocStart')?.value || todayISO();
+      if (!rid || !roomId) { toast('Select resident and room', 'error'); return; }
+      if (!isValidDate(startDate)) { toast('Valid start date required', 'error'); return; }
+      if (residentActiveAllocation(rid)) { toast('Resident already allocated', 'error'); return; }
+      const room = Store.get().rooms.find(r => r.id === roomId);
+      if (!room) { toast('Invalid room', 'error'); return; }
+      if (bedNo < 1 || bedNo > room.capacity) { toast('Invalid bed number', 'error'); return; }
+      const bedOccupied = roomActiveAllocations(roomId).some(a => a.bedNo === bedNo);
+      if (bedOccupied) { toast('Bed already occupied', 'error'); return; }
+      const saveBtn = $$('#allocSaveBtn');
+      if (saveBtn) saveBtn.classList.add('loading');
+      Store.update(d => {
+        d.allocations.push({ id: uid(), roomId, residentId: rid, bedNo, startDate, endDate: null });
+      });
+      if (saveBtn) saveBtn.classList.remove('loading');
+      toast('Allocation saved');
+      render('allocation');
+      render('dashboard');
+      if (allocResident) allocResident.value = '';
+      if (allocRoom) allocRoom.value = '';
+      if ($$('#allocBed')) $$('#allocBed').value = '';
+      if (allocStart) allocStart.value = todayISO();
+    }
+
+    function vacate(allocId) {
+      Store.update(d => {
+        const a = d.allocations.find(x => x.id === allocId);
+        if (a) a.endDate = todayISO();
+      });
+      toast('Resident vacated');
+      render('allocation');
+      render('dashboard');
+    }
+
+    /******* Payments *******/
+    function renderPayments() {
+      const d = Store.get();
+      const payResident = $$('#payResident');
+      if (payResident) {
+        payResident.innerHTML = `<option value="">Select Resident</option>` + d.residents.map(r => `<option value='${r.id}'>${r.name}</option>`).join('');
+      }
+      if ($$('#payDate')) $$('#payDate').value = todayISO();
+      if ($$('#payMonth')) $$('#payMonth').value = monthKey();
+
+      const q = ($$('#paySearch')?.value || '').toLowerCase();
+      const rows = d.payments
+        .filter(p => {
+          const r = d.residents.find(x => x.id === p.residentId);
+          return [r?.name, p.month, p.method, p.amount, p.notes].join(' ').toLowerCase().includes(q);
+        })
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map(p => {
+          const r = d.residents.find(x => x.id === p.residentId);
+          return `<tr>
+            <td class='px-3 py-2'>${p.date}</td>
+            <td class='px-3 py-2 font-medium'>${r?.name || '—'}</td>
+            <td class='px-3 py-2'>${p.month}</td>
+            <td class='px-3 py-2'>${fmtINR(p.amount)}</td>
+            <td class='px-3 py-2'>${p.method}</td>
+            <td class='px-3 py-2 text-slate-500'>${p.notes || ''}</td>
+          </tr>`;
+        }).join('');
+      const paymentsTable = $$('#paymentsTable');
+      if (paymentsTable) paymentsTable.innerHTML = table(['Date', 'Resident', 'Month', 'Amount', 'Method', 'Notes'], rows);
+    }
+
+    function addPayment() {
+      const residentId = $$('#payResident')?.value;
+      const date = $$('#payDate')?.value || todayISO();
+      const month = $$('#payMonth')?.value || monthKey();
+      const amount = Number($$('#payAmount')?.value || 0);
+      const method = $$('#payMethod')?.value;
+      const notes = $$('#payNotes')?.value.trim();
+      if (!residentId) { toast('Select resident', 'error'); return; }
+      if (!isValidDate(date)) { toast('Valid date required', 'error'); return; }
+      if (amount <= 0) { toast('Valid amount required', 'error'); return; }
+      const saveBtn = $$('#paySaveBtn');
+      if (saveBtn) saveBtn.classList.add('loading');
+      Store.update(d => {
+        d.payments.push({ id: uid(), residentId, date, month, amount, method, notes });
+      });
+      if (saveBtn) saveBtn.classList.remove('loading');
+      toast('Payment recorded');
+      render('payments');
+      render('dashboard');
+      if ($$('#payAmount')) $$('#payAmount').value = '';
+      if ($$('#payNotes')) $$('#payNotes').value = '';
+      if (payResident) payResident.value = '';
+    }
+
+    /****** Complaints ******/
+    function renderComplaints() {
+      const d = Store.get();
+      const q = ($$('#complaintSearch')?.value || '').toLowerCase();
+      const filter = ($$('#complaintFilter')?.value) || '';
+      const rows = d.complaints
+        .filter(c => !filter || c.status === filter)
+        .filter(c => {
+          const r = d.residents.find(x => x.id === c.residentId);
+          const rm = d.rooms.find(x => x.id === c.roomId);
+          return [c.category, c.text, c.status, r?.name, rm?.number, c.priority].join(' ').toLowerCase().includes(q);
+        })
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map(c => {
+          const r = d.residents.find(x => x.id === c.residentId);
+          const rm = d.rooms.find(x => x.id === c.roomId);
+          return `<tr>
+            <td class='px-3 py-2'>${c.category}</td>
+            <td class='px-3 py-2'>${c.text}</td>
+            <td class='px-3 py-2'>${c.priority}</td>
+            <td class='px-3 py-2'>${r?.name || '—'}</td>
+            <td class='px-3 py-2'>${rm?.number || '—'}</td>
+            <td class='px-3 py-2'>${c.status}</td>
+            <td class='px-3 py-2 text-slate-500'>${new Date(c.createdAt).toLocaleString()}</td>
+            <td class='px-3 py-2'>
+              <select class='px-2 py-1 rounded-lg border' onchange='updateComplaintStatus("${c.id}", this.value)'>
+                ${['Open', 'In-Progress', 'Resolved'].map(s => `<option ${c.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+            </td>
+          </tr>`;
+        }).join('');
+      const complaintsTable = $$('#complaintsTable');
+      if (complaintsTable) complaintsTable.innerHTML = table(['Category', 'Description', 'Priority', 'Resident', 'Room', 'Status', 'Created', 'Update'], rows);
+    }
+
+    function openComplaintModal() {
+      const d = Store.get();
+      $$('#modalTitle').textContent = 'New Complaint';
+      $$('#modalBody').innerHTML = `
+        <div class='grid gap-2'>
+          <select id='mCRes' class='px-3 py-2 rounded-xl border border-slate-200'>
+            <option value=''>Resident (optional)</option>
+            ${d.residents.map(r => `<option value='${r.id}'>${r.name}</option>`).join('')}
+          </select>
+          <select id='mCRoom' class='px-3 py-2 rounded-xl border border-slate-200'>
+            <option value=''>Room (optional)</option>
+            ${d.rooms.map(r => `<option value='${r.id}'>${r.number}</option>`).join('')}
+          </select>
+          <input id='mCCat' placeholder='Category (Maintenance, Cleanliness...)' class='px-3 py-2 rounded-xl border border-slate-200' value='General'/>
+          <input id='mCText' placeholder='Description' class='px-3 py-2 rounded-xl border border-slate-200' required/>
+          <select id='mCPri' class='px-3 py-2 rounded-xl border border-slate-200'>
+            <option>Low</option>
+            <option selected>Medium</option>
+            <option>High</option>
+          </select>
+          <div class='mt-2 flex justify-end gap-2'>
+            <button class='px-3 py-2 rounded-xl bg-slate-100' onclick='closeModal()'>Cancel</button>
+            <button id='mCSave' class='px-3 py-2 rounded-xl bg-indigo-600 text-white' onclick='saveComplaint()'>Save</button>
+          </div>
+        </div>`;
+      openModal();
+      const mCText = $$('#mCText');
+      if (mCText) mCText.focus();
+    }
+
+    function saveComplaint() {
+      const residentId = $$('#mCRes')?.value || null;
+      const roomId = $$('#mCRoom')?.value || null;
+      const category = $$('#mCCat')?.value.trim() || 'General';
+      const text = $$('#mCText')?.value.trim();
+      const priority = $$('#mCPri')?.value;
+      const now = new Date().toISOString();
+      if (!text) { toast('Description required', 'error'); return; }
+      const saveBtn = $$('#mCSave');
+      if (saveBtn) saveBtn.classList.add('loading');
+      Store.update(d => {
+        d.complaints.push({ id: uid(), residentId, roomId, category, text, priority, status: 'Open', createdAt: now, updatedAt: now });
+      });
+      if (saveBtn) saveBtn.classList.remove('loading');
+      closeModal();
+      toast('Complaint logged');
+      render('complaints');
+      render('dashboard');
+    }
+
+    function updateComplaintStatus(id, status) {
+      Store.update(d => {
+        const c = d.complaints.find(x => x.id === id);
+        if (c) { c.status = status; c.updatedAt = new Date().toISOString(); }
+      });
+      toast('Status updated');
+      render('complaints');
+      render('reports');
+      render('dashboard');
+    }
+
+    /******* Visitors *******/
+    function renderVisitors() {
+      const d = Store.get();
+      const visResident = $$('#visResident');
+      if (visResident) {
+        visResident.innerHTML = `<option value=''>Whom to meet (optional)</option>` + d.residents.map(r => `<option value='${r.id}'>${r.name}</option>`).join('');
+      }
+      const q = ($$('#visSearch')?.value || '').toLowerCase();
+      const rows = d.visitors
+        .filter(v => [v.name, v.phone, v.purpose].join(' ').toLowerCase().includes(q))
+        .sort((a, b) => b.inAt.localeCompare(a.inAt))
+        .map(v => {
+          const r = d.residents.find(x => x.id === v.residentId);
+          return `<tr>
+            <td class='px-3 py-2 font-medium'>${v.name}</td>
+            <td class='px-3 py-2'>${v.phone || '—'}</td>
+            <td class='px-3 py-2'>${r ? r.name : '—'}</td>
+            <td class='px-3 py-2'>${v.purpose || '—'}</td>
+            <td class='px-3 py-2'>${new Date(v.inAt).toLocaleString()}</td>
+            <td class='px-3 py-2'>${v.outAt ? new Date(v.outAt).toLocaleString() : '<span class="text-amber-600">IN</span>'}</td>
+            <td class='px-3 py-2'>${v.outAt ? '' : `<button class='px-2 py-1 rounded-lg bg-emerald-100' onclick='visitorOut("${v.id}")'>Check-Out</button>`}</td>
+          </tr>`;
+        }).join('');
+      const visitorsTable = $$('#visitorsTable');
+      if (visitorsTable) visitorsTable.innerHTML = table(['Name', 'Phone', 'Resident', 'Purpose', 'In', 'Out', ''], rows);
+    }
+
+    function addVisitor() {
+      const name = $$('#visName')?.value.trim();
+      const phone = $$('#visPhone')?.value.trim();
+      const residentId = $$('#visResident')?.value || null;
+      const purpose = $$('#visPurpose')?.value.trim();
+      if (!name) { toast('Name required', 'error'); return; }
+      if (phone && !isValidPhone(phone)) { toast('Valid 10-digit phone required', 'error'); return; }
+      const saveBtn = $$('#visSaveBtn');
+      if (saveBtn) saveBtn.classList.add('loading');
+      Store.update(d => {
+        d.visitors.push({ id: uid(), name, phone, residentId, purpose, inAt: new Date().toISOString(), outAt: null });
+      });
+      if (saveBtn) saveBtn.classList.remove('loading');
+      toast('Visitor checked-in');
+      render('visitors');
+      if ($$('#visName')) $$('#visName').value = '';
+      if ($$('#visPhone')) $$('#visPhone').value = '';
+      if ($$('#visResident')) $$('#visResident').value = '';
+      if ($$('#visPurpose')) $$('#visPurpose').value = '';
+    }
+
+    function visitorOut(id) {
+      Store.update(d => {
+        const v = d.visitors.find(x => x.id === id);
+        if (v) v.outAt = new Date().toISOString();
+      });
+      toast('Checked-out');
+      render('visitors');
+    }
+
+    /******** Reports ********/
+    function renderReports() {
+      const d = Store.get();
+      const occRows = d.rooms.sort((a, b) => a.number.localeCompare(b.number)).map(r => {
+        const used = bedsUsed(r.id);
+        const free = r.capacity - used;
+        return `<tr>
+          <td class='px-3 py-2 font-medium'>${r.number}</td>
+          <td class='px-3 py-2'>${r.type || '—'}</td>
+          <td class='px-3 py-2'>${r.capacity}</td>
+          <td class='px-3 py-2'>${used}</td>
+          <td class='px-3 py-2'>${free}</td>
+          <td class='px-3 py-2'>${fmtINR(r.rent)}</td>
+        </tr>`;
+      }).join('');
+      const reportOccupancy = $$('#reportOccupancy');
+      if (reportOccupancy) reportOccupancy.innerHTML = table(['Room', 'Type', 'Capacity', 'Occupied', 'Free', 'Rent'], occRows);
+
+      const od = overdueResidents();
+      const odRows = od.map(r => {
+        const alloc = residentActiveAllocation(r.id);
+        const rm = d.rooms.find(x => x.id === alloc?.roomId);
+        return `<tr>
+          <td class='px-3 py-2 font-medium'>${r.name}</td>
+          <td class='px-3 py-2'>${rm ? rm.number : '—'}</td>
+          <td class='px-3 py-2'>${monthKey()}</td>
+        </tr>`;
+      }).join('');
+      const reportOverdues = $$('#reportOverdues');
+      if (reportOverdues) reportOverdues.innerHTML = table(['Resident', 'Room', 'Month'], odRows);
+
+      const months = [...Array(6)].map((_, i) => {
+        const dt = new Date();
+        dt.setMonth(dt.getMonth() - (5 - i));
+        return monthKey(dt);
+      });
+      const payRows = months.map(m => `<tr><td class='px-3 py-2 font-medium'>${m}</td><td class='px-3 py-2'>${fmtINR(monthlyRevenue(m))}</td></tr>`).join('');
+      const reportPayments = $$('#reportPayments');
+      if (reportPayments) reportPayments.innerHTML = table(['Month', 'Revenue'], payRows);
+
+      const total = d.complaints.length;
+      const open = d.complaints.filter(c => c.status === 'Open').length;
+      const prog = d.complaints.filter(c => c.status === 'In-Progress').length;
+      const res = d.complaints.filter(c => c.status === 'Resolved').length;
+      const reportComplaints = $$('#reportComplaints');
+      if (reportComplaints) {
+        reportComplaints.innerHTML = table(['Metric', 'Count'], `
+          <tr><td class='px-3 py-2 font-medium'>Total</td><td class='px-3 py-2'>${total}</td></tr>
+          <tr><td class='px-3 py-2 font-medium'>Open</td><td class='px-3 py-2'>${open}</td></tr>
+          <tr><td class='px-3 py-2 font-medium'>In-Progress</td><td class='px-3 py-2'>${prog}</td></tr>
+          <tr><td class='px-3 py-2 font-medium'>Resolved</td><td class='px-3 py-2'>${res}</td></tr>
+        `);
+      }
+    }
+
+    /******** Modals ********/
+    function openModal() {
+      const modal = $$('#modal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeModal() {
+      const modal = $$('#modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+      const modalBody = $$('#modalBody');
+      if (modalBody) modalBody.innerHTML = '';
+    }
+
+    /******** Export/Import/Reset ********/
+    function exportJSON() {
+      const exportBtn = $$('#exportBtn');
+      if (exportBtn) exportBtn.classList.add('loading');
+      const data = JSON.stringify(Store.get(), null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `hostel_pg_backup_${todayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      if (exportBtn) exportBtn.classList.remove('loading');
+      toast('Exported JSON');
+    }
+
+    function importJSON() {
+      const f = $$('#importFile')?.files[0];
+      if (!f) { toast('Choose a file', 'error'); return; }
+      const importBtn = $$('#importBtn');
+      if (importBtn) importBtn.classList.add('loading');
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const obj = JSON.parse(e.target.result);
+          if (!obj.rooms || !obj.residents || !obj.allocations || !obj.payments || !obj.complaints || !obj.visitors) {
+            throw new Error('Invalid JSON structure');
+          }
+          Store.set(obj);
+          toast('Data imported');
+          render(location.hash.replace('#', '') || 'dashboard');
+        } catch (err) {
+          console.error('Import error:', err);
+          toast('Invalid JSON file', 'error');
+        } finally {
+          if (importBtn) importBtn.classList.remove('loading');
+        }
+      };
+      reader.readAsText(f);
+    }
+
+    function resetAll() {
+      if (!confirm('This will erase all data and start fresh. Continue?')) return;
+      const resetBtn = $$('#resetBtn');
+      if (resetBtn) resetBtn.classList.add('loading');
+      Store.set(Store.sampleData());
+      if (resetBtn) resetBtn.classList.remove('loading');
+      toast('Reset complete');
+      render(location.hash.replace('#', '') || 'dashboard');
+    }
+
+    /******** Menu Toggle ********/
+    function toggleMenu(show = null) {
+      const nav = $$('#topNav');
+      const menuToggle = $$('#menuToggle');
+      const closeMenu = $$('#closeMenu');
+      if (!nav || !menuToggle || !closeMenu) return;
+      const isActive = show !== null ? show : !nav.classList.contains('active');
+      nav.classList.toggle('active', isActive);
+      menuToggle.classList.toggle('hidden', isActive);
+      closeMenu.classList.toggle('hidden', !isActive);
+      feather.replace();
+    }
+
+    /******** Wiring & Live Search ********/
+    function debounce(fn, ms) {
+      let timeout;
+      return (...args) => {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => fn(...args), ms);
+      };
+    }
+
+    function wireInputs() {
+      const map = {
+        '#roomsSearch': 'rooms',
+        '#residentsSearch': 'residents',
+        '#allocSearch': 'allocation',
+        '#paySearch': 'payments',
+        '#complaintSearch': 'complaints',
+        '#complaintFilter': 'complaints',
+        '#visSearch': 'visitors'
+      };
+      Object.entries(map).forEach(([sel, view]) => {
+        const el = $$(sel);
+        if (el) {
+          el.addEventListener('input', debounce(() => {
+            console.log(`Search input for ${view}`);
+            render(view);
+          }, 300));
+        }
+      });
+    }
+
+    /******** Menu Toggle Event Listeners ********/
+    function wireMenuToggle() {
+      const menuToggle = $$('#menuToggle');
+      const closeMenu = $$('#closeMenu');
+      if (menuToggle) {
+        menuToggle.addEventListener('click', () => toggleMenu(true));
+      }
+      if (closeMenu) {
+        closeMenu.addEventListener('click', () => toggleMenu(false));
+      }
+    }
+
+    /******** Init ********/
+    function init() {
+      console.log('Initializing app');
+      try {
+        // Clear any existing LocalStorage data to ensure empty start
+        localStorage.removeItem(LS_KEY);
+        Store.set(Store.sampleData());
+        buildTopNav();
+        wireInputs();
+        wireMenuToggle();
+        const v = location.hash.replace('#', '') || 'dashboard';
+        go(VIEWS.includes(v) ? v : 'dashboard');
+      } catch (e) {
+        console.error('Initialization error:', e);
+        toast('Failed to initialize app', 'error');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
